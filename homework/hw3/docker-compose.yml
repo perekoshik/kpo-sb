@@ -1,0 +1,50 @@
+services:
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: postgres
+    volumes:
+      - db-data:/var/lib/postgresql/data
+  file-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.file
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/postgres?sslmode=disable
+      STORAGE_PATH: /data/files
+      PORT: 8081
+    volumes:
+      - file-data:/data/files
+    depends_on:
+      - postgres
+  analysis-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.analysis
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@postgres:5432/postgres?sslmode=disable
+      PORT: 8082
+    depends_on:
+      - postgres
+  gateway:
+    build:
+      context: .
+      dockerfile: Dockerfile.gateway
+    restart: unless-stopped
+    environment:
+      FILE_SERVICE_URL: http://file-service:8081
+      ANALYSIS_SERVICE_URL: http://analysis-service:8082
+      PORT: 8080
+    ports:
+      - "8080:8080"
+    depends_on:
+      - file-service
+      - analysis-service
+volumes:
+  db-data:
+  file-data:

@@ -1,0 +1,170 @@
+openapi: 3.0.3
+info:
+  title: Anti-plagiarism Gateway API
+  version: "1.0"
+  description: |
+    API Gateway that proxies requests to the file storage and analysis microservices.
+servers:
+  - url: http://localhost:8080
+paths:
+  /api/submissions:
+    post:
+      summary: Отправить работу на проверку
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - student_id
+                - assignment_id
+                - file
+              properties:
+                student_id:
+                  type: string
+                assignment_id:
+                  type: string
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "201":
+          description: Работа сохранена и отчет сформирован
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateSubmissionResponse'
+        "202":
+          description: Работа сохранена, но анализ временно недоступен
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreateSubmissionResponse'
+  /api/submissions/{id}:
+    get:
+      summary: Получить метаданные отправленной работы
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Информация о работе
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Submission'
+  /api/submissions/{id}/file:
+    get:
+      summary: Скачать исходный файл работы
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Файл найден
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+  /api/assignments/{assignmentId}/reports:
+    get:
+      summary: Получить отчеты по контрольной работе
+      parameters:
+        - in: path
+          name: assignmentId
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Список отправок с отчетами
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/AssignmentReport'
+  /api/reports/{submissionId}:
+    get:
+      summary: Получить отчет по конкретной отправке
+      parameters:
+        - in: path
+          name: submissionId
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Отчет найден
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Report'
+components:
+  schemas:
+    Submission:
+      type: object
+      properties:
+        id:
+          type: string
+        student_id:
+          type: string
+        assignment_id:
+          type: string
+        file_name:
+          type: string
+        file_path:
+          type: string
+        content_hash:
+          type: string
+        submitted_at:
+          type: string
+          format: date-time
+    Report:
+      type: object
+      properties:
+        id:
+          type: string
+        submission_id:
+          type: string
+        assignment_id:
+          type: string
+        status:
+          type: string
+        plagiarism:
+          type: boolean
+        plagiarized_submission_id:
+          type: string
+          nullable: true
+        details:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+    AssignmentReport:
+      type: object
+      properties:
+        submission:
+          $ref: '#/components/schemas/Submission'
+        report:
+          $ref: '#/components/schemas/Report'
+          nullable: true
+    CreateSubmissionResponse:
+      type: object
+      properties:
+        submission:
+          $ref: '#/components/schemas/Submission'
+        report:
+          $ref: '#/components/schemas/Report'
+          nullable: true
+        analysis_error:
+          type: string
+          nullable: true
